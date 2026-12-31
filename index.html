@@ -19,9 +19,8 @@
     --border: #e7e5e4;
     --border-strong: #d6d3d1;
     --accent: #7c2d12;
-    --r5: #b6d7a8; --r4: #9fc5f8; --r3: #ffe599;
-    --r2: #b4a7d6; --r1: #ea9999; --r0: #d9d9d9;
-    --pill-ink: #3c3836;
+    --r5: #6aa84f; --r4: #4a86e8; --r3: #e69138;
+    --r2: #8e7cc3; --r1: #cc0000; --r0: #b7b5b2;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html {
@@ -83,7 +82,7 @@
   .filter-item .pill {
     display: inline-flex; align-items: center; justify-content: center;
     width: 24px; height: 24px; border-radius: 50%;
-    font-size: 12px; font-weight: 600; color: var(--pill-ink);
+    font-size: 12px; font-weight: 600; color: #fff;
   }
   .filter-item .label { flex: 1; font-size: 13px; }
   .filter-item .count { font-size: 11px; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
@@ -298,7 +297,7 @@
   const SENATE = JSON.parse(document.getElementById('senate-data').textContent);
   const HOUSE  = JSON.parse(document.getElementById('house-data').textContent);
 
-  const COLOR = { 5:'#b6d7a8', 4:'#9fc5f8', 3:'#ffe599', 2:'#b4a7d6', 1:'#ea9999', null:'#d9d9d9' };
+  const COLOR = { 5:'#6aa84f', 4:'#4a86e8', 3:'#e69138', 2:'#8e7cc3', 1:'#cc0000', null:'#b7b5b2' };
   const LABEL = { 5:'Strongest ally', 4:'Strong ally', 3:'Ally', 2:'Marginal', 1:'Opponent', null:'No rating' };
   const ORDER = [5, 4, 3, 2, 1, null];
 
