@@ -19,8 +19,9 @@
     --border: #e7e5e4;
     --border-strong: #d6d3d1;
     --accent: #7c2d12;
-    --r5: #6aa84f; --r4: #4a86e8; --r3: #e69138;
-    --r2: #8e7cc3; --r1: #cc0000; --r0: #b7b5b2;
+    --r5: #b6d7a8; --r4: #9fc5f8; --r3: #ffe599;
+    --r2: #b4a7d6; --r1: #ea9999; --r0: #d9d9d9;
+    --pill-ink: #3c3836;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html {
@@ -82,7 +83,7 @@
   .filter-item .pill {
     display: inline-flex; align-items: center; justify-content: center;
     width: 24px; height: 24px; border-radius: 50%;
-    font-size: 12px; font-weight: 600; color: #fff;
+    font-size: 12px; font-weight: 600; color: var(--pill-ink);
   }
   .filter-item .label { flex: 1; font-size: 13px; }
   .filter-item .count { font-size: 11px; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
@@ -297,7 +298,7 @@
   const SENATE = JSON.parse(document.getElementById('senate-data').textContent);
   const HOUSE  = JSON.parse(document.getElementById('house-data').textContent);
 
-  const COLOR = { 5:'#6aa84f', 4:'#4a86e8', 3:'#e69138', 2:'#8e7cc3', 1:'#cc0000', null:'#b7b5b2' };
+  const COLOR = { 5:'#b6d7a8', 4:'#9fc5f8', 3:'#ffe599', 2:'#b4a7d6', 1:'#ea9999', null:'#d9d9d9' };
   const LABEL = { 5:'Strongest ally', 4:'Strong ally', 3:'Ally', 2:'Marginal', 1:'Opponent', null:'No rating' };
   const ORDER = [5, 4, 3, 2, 1, null];
 
@@ -432,35 +433,53 @@
       g.selectAll('path.state').data(S.features).enter().append('path')
         .attr('class', 'state').attr('d', S.path)
         .attr('fill', '#f5f5f4').attr('stroke', '#d6d3d1')
-        .style('cursor', 'default')
-        .append('title').text(d => FIPS[d.id] || '');
+        .style('cursor', 'pointer')
+        .on('click', (e, d) => {
+          const ab = FIPS[d.id]; if (!ab) return;
+          const reps = rb[ab] || []; if (!reps.length) return;
+          showStateReps(ab, reps);
+        })
+        .append('title').text(d => {
+          const ab = FIPS[d.id] || '';
+          const reps = rb[ab] || [];
+          return `${ab} — ${reps.length} representative${reps.length === 1 ? '' : 's'}`;
+        });
 
       const dots = [];
+      const MIN_R = 2.2;
+      const MAX_R = 5.5;
+      const MIN_SP = 2 * MIN_R + 1.5;
       for (const f of S.features) {
         const ab = FIPS[f.id]; if (!ab) continue;
         const reps = rb[ab] || []; if (!reps.length) continue;
         const [cx, cy] = S.path.centroid(f);
         const b = S.path.bounds(f);
         const w = b[1][0] - b[0][0], h = b[1][1] - b[0][1];
-        const cols = Math.ceil(Math.sqrt(reps.length * (w/h)));
+        const cols = Math.max(1, Math.ceil(Math.sqrt(reps.length * (w/h || 1))));
         const rows = Math.ceil(reps.length / cols);
-        const sp = Math.min(w / (cols+1), h / (rows+1), 18);
+        const idealSp = Math.min(w / (cols+1), h / (rows+1), 16);
+        const sp = Math.max(MIN_SP, idealSp);
+        const dotR = Math.max(MIN_R, Math.min(MAX_R, (sp - 1.5) / 2));
         reps.forEach((rep, i) => {
           const r = Math.floor(i/cols), c = i%cols;
-          dots.push({
-            rep,
-            x: cx + (c - (cols-1)/2) * sp,
-            y: cy + (r - (rows-1)/2) * sp,
-            r: Math.max(3, Math.min(6, sp * 0.35))
-          });
+          const x = cx + (c - (cols-1)/2) * sp;
+          const y = cy + (r - (rows-1)/2) * sp;
+          dots.push({ rep, x, y, ox: x, oy: y, r: dotR });
         });
       }
+      // Resolve cross-state overlaps with a collision force; weak home-position anchor
+      const sim = d3.forceSimulation(dots)
+        .force('collide', d3.forceCollide(d => d.r + 0.8).strength(0.9))
+        .force('x', d3.forceX(d => d.ox).strength(0.25))
+        .force('y', d3.forceY(d => d.oy).strength(0.25))
+        .stop();
+      for (let i = 0; i < 80; i++) sim.tick();
       g.selectAll('circle.district-dot').data(dots).enter().append('circle')
         .attr('class', 'district-dot')
         .attr('cx', d => d.x).attr('cy', d => d.y).attr('r', d => d.r)
         .attr('fill', d => pass(d.rep) ? COLOR[d.rep.rating] : '#e7e5e4')
         .classed('greyed', d => !pass(d.rep))
-        .on('click', (e, d) => pick(d.rep))
+        .on('click', (e, d) => { e.stopPropagation(); pick(d.rep); })
         .append('title').text(d => `${d.rep.state}-${d.rep.district} · ${d.rep.first_name} ${d.rep.last_name} (${d.rep.party?.[0]||'?'}) — ${d.rep.rating===null?'—':d.rep.rating}`);
     }
   }
@@ -524,6 +543,18 @@
     }
     document.getElementById('drawer').classList.add('open');
     document.getElementById('backdrop').classList.add('show');
+  }
+
+  function showStateReps(state, reps) {
+    const title = document.getElementById('drawer-title');
+    const body = document.getElementById('drawer-body');
+    title.textContent = `${state} · all ${reps.length} representative${reps.length === 1 ? '' : 's'}`;
+    body.innerHTML = reps.map(r => `<div class="member-card">${memberCard(r)}</div>`).join('');
+    document.getElementById('drawer').classList.add('open');
+    document.getElementById('backdrop').classList.add('show');
+    S.selected = null;
+    renderList();
+    renderMap();
   }
 
   function closeDrawer() {
